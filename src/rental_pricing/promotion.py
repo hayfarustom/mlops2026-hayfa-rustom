@@ -1,3 +1,5 @@
+import os
+
 import mlflow
 
 from rental_pricing.pipeline import PipelineStage
@@ -12,7 +14,9 @@ class Promotion(PipelineStage):
     def __init__(self, model_name="rental-nightly-price"):
         self.model_name = model_name
 
-        mlflow.set_tracking_uri("sqlite:///mlflow.db")
+        mlflow.set_tracking_uri(
+            os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+        )
 
         self.client = mlflow.MlflowClient()
 

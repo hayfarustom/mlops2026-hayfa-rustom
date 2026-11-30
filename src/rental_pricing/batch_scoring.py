@@ -1,6 +1,7 @@
+import os
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import mlflow
@@ -19,10 +20,12 @@ class BatchScoring(PipelineStage):
     def __init__(
         self,
         model_name="rental-nightly-price",
-        tracking_uri="sqlite:///mlflow.db",
+        tracking_uri=None,
     ):
         self.model_name = model_name
-        mlflow.set_tracking_uri(tracking_uri)
+        mlflow.set_tracking_uri(
+            tracking_uri or os.getenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+)
 
     def run(
         self,
@@ -69,8 +72,8 @@ class BatchScoring(PipelineStage):
             resolved_name = registered_name
 
         else:
-            resolved_version = "unknown"
-            resolved_alias = "none"
+            resolved_version = None 
+            resolved_alias = None 
             resolved_name = self.model_name
 
         # ----------------------------------------
@@ -140,7 +143,7 @@ class BatchScoring(PipelineStage):
             else 0.0
         )
 
-        logged_at = datetime.now(timezone.utc).isoformat()
+        logged_at = datetime.now(UTC).isoformat()
 
         logs = pd.DataFrame(
             {
