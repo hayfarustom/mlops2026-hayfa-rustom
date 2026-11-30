@@ -193,7 +193,7 @@ This is useful for monitoring model usage and reviewing the inputs and outputs o
 
 For online predictions, records are stored in:
 
-`logs/online/predictions.csv`
+`logs/online/<run-id>/predictions.csv`
 
 Each record contains the following information:
 

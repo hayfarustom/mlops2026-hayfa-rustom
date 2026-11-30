@@ -53,12 +53,17 @@ app = FastAPI(
 model = None
 model_version = None
 
+from uuid import uuid4
+
 prediction_log = Path(
     os.getenv(
         "PREDICTION_LOG_PATH",
         "logs/online/predictions.csv",
     )
 )
+
+run_id = uuid4().hex
+prediction_log = prediction_log.parent / run_id / "predictions.csv"
 
 log_lock = Lock()
 
