@@ -52,7 +52,7 @@ services:
       MODEL_URI: /app/release/model
       DEPLOYED_MODEL_VERSION: "5"
       MLFLOW_TRACKING_URI: http://mlflow:5000
-      PREDICTION_LOG_PATH: /app/logs/online_predictions.jsonl
+      PREDICTION_LOG_PATH: /app/logs/online/predictions.csv
     volumes:
       - ./data:/app/data
       - ./release:/app/release

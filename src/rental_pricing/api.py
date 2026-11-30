@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 import time
@@ -55,7 +56,7 @@ model_version = None
 prediction_log = Path(
     os.getenv(
         "PREDICTION_LOG_PATH",
-        "logs/online_predictions.jsonl",
+        "logs/online/predictions.csv",
     )
 )
 
@@ -100,8 +101,8 @@ class PredictionRequest(BaseModel):
 class PredictionResponse(BaseModel):
     prediction: float
     model_name: str
-    model_version: str
-    model_alias: str
+    model_version: str | None
+    model_alias: str | None
     latency_ms: float
 
 
@@ -137,7 +138,7 @@ def load_champion():
 
         # Docker deployment:
         # Load the portable model snapshot.
-        model_version = DEPLOYED_MODEL_VERSION
+        model_version = None
 
         if not Path(MODEL_URI).exists():
             raise FileNotFoundError(
@@ -232,14 +233,14 @@ def predict(request: PredictionRequest):
     # ========================================================
 
     log_entry: dict[str, Any] = {
-        "timestamp": datetime.now(
+        "logged_at": datetime.now(
             timezone.utc
         ).isoformat(),
         "inputs": input_data,
         "prediction": prediction,
         "model_name": MODEL_NAME,
         "model_version": model_version,
-        "model_alias": MODEL_ALIAS,
+        "model_alias": MODEL_ALIAS if MODEL_URI.startswith("models:/") else None,
         "latency_ms": latency_ms,
     }
 
@@ -250,16 +251,36 @@ def predict(request: PredictionRequest):
 
     try:
         with log_lock:
+            file_exists = (
+                prediction_log.exists()
+                and prediction_log.stat().st_size > 0
+            )
+
             with prediction_log.open(
                 "a",
+                newline="",
                 encoding="utf-8",
             ) as file:
-                file.write(
-                    json.dumps(
-                        log_entry,
-                        default=str,
-                    ) + "\n"
+                writer = csv.DictWriter(
+                    file,
+                    fieldnames=[
+                        "logged_at",
+                        "inputs",
+                        "prediction",
+                        "model_name",
+                        "model_version",
+                        "model_alias",
+                        "latency_ms",
+                    ],
                 )
+
+                if not file_exists:
+                    writer.writeheader()
+
+                writer.writerow({
+                    **log_entry,
+                    "inputs": json.dumps(input_data, default=str),
+                })
 
     except OSError as exc:
         raise HTTPException(
@@ -275,6 +296,7 @@ def predict(request: PredictionRequest):
         prediction=prediction,
         model_name=MODEL_NAME,
         model_version=model_version,
-        model_alias=MODEL_ALIAS,
+        model_alias=MODEL_ALIAS if MODEL_URI.startswith("models:/") else None,
         latency_ms=latency_ms,
     )
+
