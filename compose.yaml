@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: mlflow
+      POSTGRES_PASSWORD: mlflow
+      POSTGRES_DB: mlflow
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    image: adminer:latest
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  mlflow:
+    build: .
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - postgresql+psycopg2://mlflow:mlflow@db:5432/mlflow
+      - --artifacts-destination
+      - /app/mlartifacts
+    ports:
+      - "5000:5000"
+    environment:
+      MLFLOW_HOST: "0.0.0.0"
+    volumes:
+      - mlflow_artifacts:/app/mlartifacts
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_URI: /app/release/model
+      DEPLOYED_MODEL_VERSION: "5"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      PREDICTION_LOG_PATH: /app/logs/online_predictions.jsonl
+    volumes:
+      - ./data:/app/data
+      - ./release:/app/release
+      - ./logs:/app/logs
+    depends_on:
+      - mlflow
+
+  batch:
+    build: .
+    profiles:
+      - jobs
+    command:
+      - python
+      - scripts/batch_score.py
+      - --input
+      - /app/data/listings - drop 2.csv
+      - --output
+      - /app/outputs/drop2_predictions.csv
+      - --model-uri
+      - /app/release/model
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    volumes:
+      - ./data:/app/data
+      - ./release:/app/release
+      - ./logs:/app/logs
+      - ./outputs:/app/outputs
+    depends_on:
+      - mlflow
+
+volumes:
+  postgres_data:
+  mlflow_artifacts:
