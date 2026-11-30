@@ -2,18 +2,17 @@ import csv
 import json
 import os
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any
+from uuid import uuid4
 
 import mlflow
 import numpy as np
 import pandas as pd
-
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
-
 
 # ============================================================
 # 1. CONFIGURATION
@@ -53,7 +52,6 @@ app = FastAPI(
 model = None
 model_version = None
 
-from uuid import uuid4
 
 prediction_log = Path(
     os.getenv(
@@ -239,7 +237,7 @@ def predict(request: PredictionRequest):
 
     log_entry: dict[str, Any] = {
         "logged_at": datetime.now(
-            timezone.utc
+            UTC
         ).isoformat(),
         "inputs": input_data,
         "prediction": prediction,
